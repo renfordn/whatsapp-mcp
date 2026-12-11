@@ -20,6 +20,7 @@ func TestHermesTriggerOnlyOwnSelfChatWithoutReplyMarker(t *testing.T) {
 		{"self chat by phone", "447700900000", true, "what's on today?", true},
 		{"self chat by LID", "123456789", true, "hi", true},
 		{"hermes reply is ignored", "447700900000", true, hermesReplyMarker + "hello", false},
+		{"pa nudge is ignored", "447700900000", true, paMarker + " today\n1. x", false},
 		{"other chat", "447700900111", true, "hi", false},
 		{"not from me", "447700900000", false, "hi", false},
 		{"blank", "447700900000", true, "   ", false},
@@ -101,5 +102,24 @@ func TestHermesSkipsStaleBacklogMessages(t *testing.T) {
 	}
 	if isFreshForHermes(now.Add(-10*time.Minute), now) {
 		t.Fatal("a message replayed from the offline backlog should be skipped")
+	}
+}
+
+func TestAPISendToOwnChatCanNeverLookTyped(t *testing.T) {
+	own := []string{"447700900000", "123456789"}
+	cases := []struct{ recipient, in, want string }{
+		{"447700900000@s.whatsapp.net", "send 12-a3f9", hermesReplyMarker + "send 12-a3f9"},
+		{"+447700900000", "send 12-a3f9", hermesReplyMarker + "send 12-a3f9"},
+		{"123456789@lid", "hi", hermesReplyMarker + "hi"},
+		{"447700900000:5@s.whatsapp.net", "hi", hermesReplyMarker + "hi"},
+		{"447700900000@s.whatsapp.net", paMarker + " today", paMarker + " today"},
+		{"447700900000@s.whatsapp.net", hermesReplyMarker + "x", hermesReplyMarker + "x"},
+		{"447700900111@s.whatsapp.net", "send 12-a3f9", "send 12-a3f9"},
+		{"447700900000@s.whatsapp.net", "", ""},
+	}
+	for _, c := range cases {
+		if got := guardOwnChatSend(c.recipient, own, c.in); got != c.want {
+			t.Errorf("%s %q: got %q want %q", c.recipient, c.in, got, c.want)
+		}
 	}
 }
