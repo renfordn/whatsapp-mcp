@@ -17,6 +17,10 @@ import (
 // carrying it are never forwarded to Hermes or PA, which stops a reply triggering itself.
 const hermesReplyMarker = "🤖 "
 
+// paMarker prefixes every message pa-topics posts into the self chat (nudges, drafts, confirmations). Hermes never
+// answers them.
+const paMarker = "PA says:"
+
 var (
 	hermesTimeout = 15 * time.Minute // agent turns with tool calls can be slow
 	hermesClient  = &http.Client{}
@@ -48,7 +52,18 @@ func isOwnChat(chatUser string, own []string) bool {
 // isHermesTrigger: a message you typed into your own "Message yourself" chat that Hermes did not send.
 func isHermesTrigger(chatUser string, own []string, isFromMe bool, content string) bool {
 	return isFromMe && isOwnChat(chatUser, own) && strings.TrimSpace(content) != "" &&
-		!strings.HasPrefix(content, hermesReplyMarker)
+		!strings.HasPrefix(content, hermesReplyMarker) && !strings.HasPrefix(content, paMarker)
+}
+
+// guardOwnChatSend: every bridge send to your own chat (recipientUser: the resolved JID's user part) keeps the PA or
+// Hermes prefix, and anything else gets the Hermes marker. So nothing sent through the bridge (pa-topics, the
+// WhatsApp MCP, Hermes) can look like a message you typed there; pa-topics only acts on a typed "send <code>".
+func guardOwnChatSend(recipientUser string, own []string, message string) string {
+	if message == "" || !isOwnChat(recipientUser, own) ||
+		strings.HasPrefix(message, paMarker) || strings.HasPrefix(message, hermesReplyMarker) {
+		return message
+	}
+	return hermesReplyMarker + message
 }
 
 // skipPAIngest keeps the Hermes conversation (prompts and replies) out of pa-topics.

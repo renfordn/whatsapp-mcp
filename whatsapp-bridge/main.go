@@ -228,6 +228,8 @@ func sendWhatsAppMessage(client *whatsmeow.Client, recipient string, message str
 			Server: "s.whatsapp.net", // For personal chats
 		}
 	}
+	// On the resolved JID, so no recipient spelling (agent or device suffixes, LID) dodges it.
+	message = guardOwnChatSend(recipientJID.User, ownUsers(client), message)
 
 	msg := &waProto.Message{}
 
