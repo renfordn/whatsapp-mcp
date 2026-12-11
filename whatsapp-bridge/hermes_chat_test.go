@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"go.mau.fi/whatsmeow/types"
 )
 
 func TestHermesTriggerOnlyOwnSelfChatWithoutReplyMarker(t *testing.T) {
@@ -109,17 +111,24 @@ func TestAPISendToOwnChatCanNeverLookTyped(t *testing.T) {
 	own := []string{"447700900000", "123456789"}
 	cases := []struct{ recipient, in, want string }{
 		{"447700900000@s.whatsapp.net", "send 12-a3f9", hermesReplyMarker + "send 12-a3f9"},
-		{"+447700900000", "send 12-a3f9", hermesReplyMarker + "send 12-a3f9"},
-		{"123456789@lid", "hi", hermesReplyMarker + "hi"},
-		{"447700900000:5@s.whatsapp.net", "hi", hermesReplyMarker + "hi"},
+		{"447700900000.0@s.whatsapp.net", "send 12-a3f9", hermesReplyMarker + "send 12-a3f9"},
+		{"447700900000.0:0@s.whatsapp.net", "hi", hermesReplyMarker + "hi"},
+		{"123456789.0@lid", "hi", hermesReplyMarker + "hi"},
 		{"447700900000@s.whatsapp.net", paMarker + " today", paMarker + " today"},
 		{"447700900000@s.whatsapp.net", hermesReplyMarker + "x", hermesReplyMarker + "x"},
 		{"447700900111@s.whatsapp.net", "send 12-a3f9", "send 12-a3f9"},
 		{"447700900000@s.whatsapp.net", "", ""},
 	}
 	for _, c := range cases {
-		if got := guardOwnChatSend(c.recipient, own, c.in); got != c.want {
+		jid, err := types.ParseJID(c.recipient) // as sendWhatsAppMessage resolves it
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := guardOwnChatSend(jid.User, own, c.in); got != c.want {
 			t.Errorf("%s %q: got %q want %q", c.recipient, c.in, got, c.want)
 		}
+	}
+	if got := guardOwnChatSend("447700900000", own, "send 1-abcd"); got != hermesReplyMarker+"send 1-abcd" {
+		t.Errorf("bare number: got %q", got) // a non-JID recipient is used as the user part as-is
 	}
 }

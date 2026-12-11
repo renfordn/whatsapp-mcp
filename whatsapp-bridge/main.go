@@ -228,6 +228,8 @@ func sendWhatsAppMessage(client *whatsmeow.Client, recipient string, message str
 			Server: "s.whatsapp.net", // For personal chats
 		}
 	}
+	// On the resolved JID, so no recipient spelling (agent or device suffixes, LID) dodges it.
+	message = guardOwnChatSend(recipientJID.User, ownUsers(client), message)
 
 	msg := &waProto.Message{}
 
@@ -716,7 +718,6 @@ func startRESTServer(client *whatsmeow.Client, messageStore *MessageStore, port 
 		fmt.Println("Received request to send message", req.Message, req.MediaPath)
 
 		// Send the message
-		req.Message = guardOwnChatSend(req.Recipient, ownUsers(client), req.Message)
 		success, message := sendWhatsAppMessage(client, req.Recipient, req.Message, req.MediaPath)
 		fmt.Println("Message sent", success, message)
 		// Set response headers

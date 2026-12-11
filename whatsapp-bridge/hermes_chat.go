@@ -55,15 +55,11 @@ func isHermesTrigger(chatUser string, own []string, isFromMe bool, content strin
 		!strings.HasPrefix(content, hermesReplyMarker) && !strings.HasPrefix(content, paMarker)
 }
 
-// guardOwnChatSend: text sent through /api/send to your own chat keeps the PA or Hermes prefix, and anything else
-// gets the Hermes marker. So nothing sent through the API (pa-topics, the WhatsApp MCP, Hermes) can look like a
-// message you typed there; pa-topics only acts on a typed "send <code>" approval.
-func guardOwnChatSend(recipient string, own []string, message string) string {
-	user := recipient
-	if i := strings.IndexAny(user, "@:"); i >= 0 {
-		user = user[:i]
-	}
-	if message == "" || !isOwnChat(strings.TrimPrefix(user, "+"), own) ||
+// guardOwnChatSend: every bridge send to your own chat (recipientUser: the resolved JID's user part) keeps the PA or
+// Hermes prefix, and anything else gets the Hermes marker. So nothing sent through the bridge (pa-topics, the
+// WhatsApp MCP, Hermes) can look like a message you typed there; pa-topics only acts on a typed "send <code>".
+func guardOwnChatSend(recipientUser string, own []string, message string) string {
+	if message == "" || !isOwnChat(recipientUser, own) ||
 		strings.HasPrefix(message, paMarker) || strings.HasPrefix(message, hermesReplyMarker) {
 		return message
 	}
